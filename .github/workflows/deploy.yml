@@ -1,0 +1,50 @@
+name: Deploy to VPS
+
+# Run by hand from the Actions tab with the image tags to deploy (commit SHAs from the API and web CI).
+# The `production` environment requires your approval before the job starts.
+on:
+  workflow_dispatch:
+    inputs:
+      api_tag:
+        description: API image tag (commit SHA, or main)
+        required: true
+        default: main
+      web_tag:
+        description: Web image tag (commit SHA, or main)
+        required: true
+        default: main
+
+concurrency: production
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check tag format
+        env:
+          API_TAG: ${{ inputs.api_tag }}
+          WEB_TAG: ${{ inputs.web_tag }}
+        run: |
+          for t in "$API_TAG" "$WEB_TAG"; do
+            [[ "$t" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || { echo "invalid tag: $t"; exit 1; }
+          done
+
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          echo "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Copy stack files
+        run: |
+          scp -P "${{ secrets.VPS_PORT || 22 }}" compose.prod.yml scripts/deploy.sh \
+            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}:/opt/scholarsprout/"
+
+      - name: Deploy with health check and rollback
+        run: |
+          ssh -p "${{ secrets.VPS_PORT || 22 }}" "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
+            "bash /opt/scholarsprout/deploy.sh '${{ inputs.api_tag }}' '${{ inputs.web_tag }}'"
