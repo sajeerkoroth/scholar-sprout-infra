@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(docker compose -f compose.prod.yml config*)",
+      "Bash(bash -n *)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(*deploy.sh*)",
+      "Bash(docker compose -f compose.prod.yml up*)",
+      "Bash(docker compose -f compose.prod.yml down*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)"
+    ]
+  }
+}
