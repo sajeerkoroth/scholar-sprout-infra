@@ -12,10 +12,11 @@ mkdir -p keycloak/out
 case "$env" in
   dev)
     realm="scholarsprout-dev"
-    # localhost for ng serve; add your Mac's https://<ip>:4200 here for tablet testing
-    redirects='["http://localhost:4200/*"]'
-    origins='["http://localhost:4200"]'
-    logout='http://localhost:4200/*'
+    # localhost for ng serve; add your Mac's https://<ip>:4200 here for tablet testing.
+    # The pilot web app also signs in here (docs#45).
+    redirects='["http://localhost:4200/*", "https://app.scholarstride.org/*"]'
+    origins='["http://localhost:4200", "https://app.scholarstride.org"]'
+    logout='http://localhost:4200/*##https://app.scholarstride.org/*'
     ;;
   prod)
     realm="scholarsprout"

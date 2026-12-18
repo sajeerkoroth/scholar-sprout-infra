@@ -58,13 +58,21 @@ cp .env.example /opt/scholarsprout/.env     # then edit: strong DB_PASSWORD, WEB
 chmod 600 /opt/scholarsprout/.env
 ```
 
-## 5. Nginx and HTTPS
+## 5. DNS, Nginx and HTTPS
 
-Copy `nginx/scholarsprout.conf` to `/etc/nginx/sites-available/`, set `server_name` and the ports, enable it, then `sudo nginx -t && sudo systemctl reload nginx` and `sudo certbot --nginx -d <host>`.
+DNS for scholarstride.org is on **Cloudflare** (not the registrar). HTTPS on this host uses a shared **Cloudflare Origin Certificate** for `*.scholarstride.org` (`/etc/ssl/certs/cloudflare.crt`), like the Moodle and Keycloak sites: no certbot.
 
-## 6. Production realm
+1. Cloudflare → DNS → add `A` record `app` → the VPS IP, **Proxied** (orange cloud). Browsers trust the origin certificate only through Cloudflare. SSL/TLS mode: Full (strict).
+2. Copy `nginx/scholarsprout.conf` to `/etc/nginx/sites-available/` (set `server_name` and the ports if they differ), then
+   `ln -s ../sites-available/scholarsprout.conf /etc/nginx/sites-enabled/ && nginx -t && systemctl reload nginx`.
+   Never reload without a passing `nginx -t`: a broken file stops every site on the host.
+3. Check: `curl -sI https://<host>` returns `502` from Cloudflare until the first deploy.
 
-`scripts/make-realm.sh prod https://<web-host>` → import `keycloak/out/scholarsprout-realm.json` in the Keycloak admin console (Create realm → Resource file). Then: Clients → `scholarsprout-api-admin` → Credentials → copy the secret into `.env` when the API starts using it (M1).
+## 6. Realm
+
+**Pilot (docs#45):** the web app and API use the existing `scholarsprout-dev` realm. In the Keycloak admin console → `scholarsprout-dev` → Clients → `scholarsprout-web`, add `https://<web-host>/*` to Valid redirect URIs and Valid post logout redirect URIs, and `https://<web-host>` to Web origins (keep the localhost entries). `scripts/make-realm.sh dev` already contains them for a fresh import.
+
+**Later, a production realm:** `scripts/make-realm.sh prod https://<web-host>` → import `keycloak/out/scholarsprout-realm.json` (Create realm → Resource file), set `SCHOLARSPROUT_ISSUER_URI` in `.env`, and change the web app's production authority. Users are identified by token `sub`, which differs per realm, so learner data needs a `sub` remap first. Then: Clients → `scholarsprout-api-admin` → Credentials → copy the secret into `.env` when the API starts using it (M1).
 
 ## 7. First deploy
 
