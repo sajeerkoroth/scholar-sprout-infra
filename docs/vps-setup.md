@@ -67,10 +67,13 @@ DNS for scholarstride.org is on **Cloudflare** (not the registrar). HTTPS on thi
    `ln -s ../sites-available/scholarsprout.conf /etc/nginx/sites-enabled/ && nginx -t && systemctl reload nginx`.
    Never reload without a passing `nginx -t`: a broken file stops every site on the host.
 3. Check: `curl -sI https://<host>` returns `502` from Cloudflare until the first deploy.
+4. The site file is not deployed by the workflow: after changing `nginx/scholarsprout.conf`, copy it again and run `nginx -t && systemctl reload nginx` by hand.
+
+ScholarSprout lives under `/scholarsprout/` on the shared app host (docs#49): `/scholarsprout/` is the PWA, `/scholarsprout/api/` and `/scholarsprout/actuator/health` go to the API, and Nginx strips the prefix. The root sends a `302` to `/scholarsprout/` until another app uses it, and returns `404` for `/ngsw.json` so a device that installed the old root app drops its service worker.
 
 ## 6. Realm
 
-**Pilot (docs#45):** the web app and API use the existing `scholarsprout-dev` realm. In the Keycloak admin console → `scholarsprout-dev` → Clients → `scholarsprout-web`, add `https://<web-host>/*` to Valid redirect URIs and Valid post logout redirect URIs, and `https://<web-host>` to Web origins (keep the localhost entries). `scripts/make-realm.sh dev` already contains them for a fresh import.
+**Pilot (docs#45):** the web app and API use the existing `scholarsprout-dev` realm. In the Keycloak admin console → `scholarsprout-dev` → Clients → `scholarsprout-web`, add `https://<web-host>/scholarsprout/*` to Valid redirect URIs and Valid post logout redirect URIs, and `https://<web-host>` to Web origins (keep the localhost entries). Moving from the root (docs#49): add the `/scholarsprout/*` entries before the move and remove the root `https://<web-host>/*` entries after it. `scripts/make-realm.sh dev` already contains them for a fresh import.
 
 **Later, a production realm:** `scripts/make-realm.sh prod https://<web-host>` → import `keycloak/out/scholarsprout-realm.json` (Create realm → Resource file), set `SCHOLARSPROUT_ISSUER_URI` in `.env`, and change the web app's production authority. Users are identified by token `sub`, which differs per realm, so learner data needs a `sub` remap first. Then: Clients → `scholarsprout-api-admin` → Credentials → copy the secret into `.env` when the API starts using it (M1).
 
