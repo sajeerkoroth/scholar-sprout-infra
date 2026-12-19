@@ -11,7 +11,7 @@ compose=(docker compose -f compose.prod.yml --env-file .env)
 
 prev_api=$(grep '^API_TAG=' .env | cut -d= -f2)
 prev_web=$(grep '^WEB_TAG=' .env | cut -d= -f2)
-api_port=$(grep '^API_PORT=' .env | cut -d= -f2); api_port=${api_port:-8081}
+api_port=$(grep '^API_PORT=' .env | cut -d= -f2 || true);api_port=${api_port:-8081}
 ghcr_owner=$(grep '^GHCR_OWNER=' .env | cut -d= -f2 || true)
 : "${ghcr_owner:?GHCR_OWNER missing from .env}"
 
