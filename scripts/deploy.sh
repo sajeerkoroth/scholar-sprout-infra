@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs ON THE VPS as the deploy user, called by the deploy workflow over SSH:
 #   deploy.sh <api-tag> <web-tag>
-# Pulls the images, restarts, checks health, and rolls back to the previous tags if the API is unhealthy.
+# Pulls the images (before changing .env), restarts, checks health, and rolls back to the previous tags if the API is unhealthy.
 set -euo pipefail
 cd /opt/scholarsprout
 
@@ -11,7 +11,9 @@ compose=(docker compose -f compose.prod.yml --env-file .env)
 
 prev_api=$(grep '^API_TAG=' .env | cut -d= -f2)
 prev_web=$(grep '^WEB_TAG=' .env | cut -d= -f2)
-api_port=$(grep '^API_PORT=' .env | cut -d= -f2); api_port=${api_port:-8081}
+api_port=$(grep '^API_PORT=' .env | cut -d= -f2 || true);api_port=${api_port:-8081}
+ghcr_owner=$(grep '^GHCR_OWNER=' .env | cut -d= -f2 || true)
+: "${ghcr_owner:?GHCR_OWNER missing from .env}"
 
 set_tags() {
   sed -i "s/^API_TAG=.*/API_TAG=$1/; s/^WEB_TAG=.*/WEB_TAG=$2/" .env
@@ -28,8 +30,10 @@ healthy() {
 }
 
 echo "Deploying api=${api_tag} web=${web_tag} (was api=${prev_api} web=${prev_web})"
+# Pull both images before touching .env: a bad tag must fail here, leaving .env (the rollback target) intact.
+docker pull "ghcr.io/${ghcr_owner}/scholarsprout-api:${api_tag}"
+docker pull "ghcr.io/${ghcr_owner}/scholarsprout-web:${web_tag}"
 set_tags "$api_tag" "$web_tag"
-"${compose[@]}" pull api web
 "${compose[@]}" up -d
 
 if healthy; then
